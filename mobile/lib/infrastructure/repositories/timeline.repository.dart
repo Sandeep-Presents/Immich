@@ -8,6 +8,7 @@ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/timeline.model.dart';
 import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/infrastructure/entities/local_asset.entity.dart';
+import 'package:immich_mobile/infrastructure/entities/local_asset.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/entities/remote_asset.entity.dart';
 import 'package:immich_mobile/infrastructure/entities/remote_asset.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
@@ -127,22 +128,27 @@ class DriftTimelineRepository extends DriftDatabaseRepository {
     origin: TimelineOrigin.main,
   );
 
-  Expression<bool> _inAlbumWithBackupSelection(BackupSelection selection) {
-    return existsQuery(
-      _db.localAlbumAssetEntity.selectOnly()
-        ..addColumns([_db.localAlbumAssetEntity.assetId])
-        ..join([
-          innerJoin(
-            _db.localAlbumEntity,
-            _db.localAlbumEntity.id.equalsExp(_db.localAlbumAssetEntity.albumId),
-            useColumns: false,
-          ),
-        ])
-        ..where(
-          _db.localAlbumAssetEntity.assetId.equalsExp(_db.localAssetEntity.id) &
-              _db.localAlbumEntity.backupSelection.equalsValue(selection),
-        ),
-    );
+  Expression<bool> _localLibraryFilter($LocalAssetEntityTable lae) {
+    final selection = _db.localAlbumEntity.backupSelection;
+    return lae.id.isInQuery(
+          _db.localAlbumAssetEntity.selectOnly()
+            ..addColumns([_db.localAlbumAssetEntity.assetId])
+            ..join([
+              innerJoin(
+                _db.localAlbumEntity,
+                _db.localAlbumEntity.id.equalsExp(_db.localAlbumAssetEntity.albumId),
+                useColumns: false,
+              ),
+            ])
+            ..groupBy(
+              [_db.localAlbumAssetEntity.assetId],
+              having:
+                  _db.localAlbumEntity.id
+                      .count(filter: selection.equalsValue(BackupSelection.selected))
+                      .isBiggerThanValue(0) &
+                  _db.localAlbumEntity.id.count(filter: selection.equalsValue(BackupSelection.excluded)).equals(0),
+            ),
+        );
   }
 
   Expression<bool> _localOnlyFilter() =>
@@ -151,7 +157,7 @@ class DriftTimelineRepository extends DriftDatabaseRepository {
 
   Stream<List<Bucket>> _watchLocalOnlyBucket({GroupAssetsBy groupBy = GroupAssetsBy.day}) {
     if (groupBy == GroupAssetsBy.none) {
-      return _db.localAssetEntity.count(where: (_) => _localOnlyFilter()).map(_generateBuckets).watchSingle();
+      return _db.localAssetEntity.count(where: _localLibraryFilter).map(_generateBuckets).watchSingle();
     }
 
     final assetCountExp = _db.localAssetEntity.id.count();
@@ -159,7 +165,7 @@ class DriftTimelineRepository extends DriftDatabaseRepository {
 
     final query = _db.localAssetEntity.selectOnly()
       ..addColumns([assetCountExp, dateExp])
-      ..where(_localOnlyFilter())
+      ..where(_localLibraryFilter(_db.localAssetEntity))
       ..groupBy([dateExp])
       ..orderBy([OrderingTerm.desc(dateExp)]);
 
@@ -179,7 +185,7 @@ class DriftTimelineRepository extends DriftDatabaseRepository {
               useColumns: false,
             ),
           ])
-          ..where(_localOnlyFilter())
+          ..where(_localLibraryFilter(_db.localAssetEntity))
           ..orderBy([OrderingTerm.desc(_db.localAssetEntity.createdAt)])
           ..limit(count, offset: offset);
 
