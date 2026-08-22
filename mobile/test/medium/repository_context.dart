@@ -18,6 +18,7 @@ import 'package:immich_mobile/infrastructure/entities/remote_album_asset.entity.
 import 'package:immich_mobile/infrastructure/entities/remote_album_user.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/entities/remote_asset.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/entities/remote_asset_cloud_id.entity.drift.dart';
+import 'package:immich_mobile/infrastructure/entities/stack.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/entities/user.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
 import 'package:immich_mobile/utils/option.dart';
@@ -345,4 +346,29 @@ class MediumRepositoryContext {
   Future<void> newMemoryAsset({required String memoryId, required String assetId}) => db
       .into(db.memoryAssetEntity)
       .insert(MemoryAssetEntityCompanion(memoryId: .new(memoryId), assetId: .new(assetId)));
+
+  Future<StackEntityData> newStack({
+  String? id,
+  required String ownerId,
+  required String primaryAssetId,
+  List<String> memberAssetIds = const [],
+}) async {
+    id ??= TestUtils.uuid();
+    final stack = await db
+        .into(db.stackEntity)
+        .insertReturning(StackEntityCompanion(id: .new(id), ownerId: .new(ownerId), primaryAssetId: .new(primaryAssetId)));
+
+    final allIds = {primaryAssetId, ...memberAssetIds};
+    await db.batch((batch) {
+      for (final assetId in allIds) {
+        batch.update(
+          db.remoteAssetEntity,
+          RemoteAssetEntityCompanion(stackId: .new(id)),
+          where: (e) => e.id.equals(assetId),
+        );
+      }
+    });
+
+    return stack;
+  }
 }
