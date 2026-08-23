@@ -137,24 +137,24 @@ class DriftTimelineRepository extends DriftDatabaseRepository {
   Expression<bool> _localLibraryFilter($LocalAssetEntityTable lae) {
     final selection = _db.localAlbumEntity.backupSelection;
     return lae.id.isInQuery(
-          _db.localAlbumAssetEntity.selectOnly()
-            ..addColumns([_db.localAlbumAssetEntity.assetId])
-            ..join([
-              innerJoin(
-                _db.localAlbumEntity,
-                _db.localAlbumEntity.id.equalsExp(_db.localAlbumAssetEntity.albumId),
-                useColumns: false,
-              ),
-            ])
-            ..groupBy(
-              [_db.localAlbumAssetEntity.assetId],
-              having:
-                  _db.localAlbumEntity.id
-                      .count(filter: selection.equalsValue(BackupSelection.selected))
-                      .isBiggerThanValue(0) &
-                  _db.localAlbumEntity.id.count(filter: selection.equalsValue(BackupSelection.excluded)).equals(0),
-            ),
-        );
+      _db.localAlbumAssetEntity.selectOnly()
+        ..addColumns([_db.localAlbumAssetEntity.assetId])
+        ..join([
+          innerJoin(
+            _db.localAlbumEntity,
+            _db.localAlbumEntity.id.equalsExp(_db.localAlbumAssetEntity.albumId),
+            useColumns: false,
+          ),
+        ])
+        ..groupBy(
+          [_db.localAlbumAssetEntity.assetId],
+          having:
+              _db.localAlbumEntity.id
+                  .count(filter: selection.equalsValue(BackupSelection.selected))
+                  .isBiggerThanValue(0) &
+              _db.localAlbumEntity.id.count(filter: selection.equalsValue(BackupSelection.excluded)).equals(0),
+        ),
+    );
   }
 
   Expression<bool> _localOnlyFilter() =>
