@@ -157,10 +157,6 @@ class DriftTimelineRepository extends DriftDatabaseRepository {
     );
   }
 
-  Expression<bool> _localOnlyFilter() =>
-      _inAlbumWithBackupSelection(BackupSelection.selected) &
-      _inAlbumWithBackupSelection(BackupSelection.excluded).not();
-
   Stream<List<Bucket>> _watchLocalOnlyBucket({GroupAssetsBy groupBy = GroupAssetsBy.day}) {
     if (groupBy == GroupAssetsBy.none) {
       return _db.localAssetEntity.count(where: _localLibraryFilter).map(_generateBuckets).watchSingle();
