@@ -4,10 +4,13 @@ import 'package:immich_mobile/domain/models/memory.model.dart';
 import 'package:immich_mobile/infrastructure/entities/memory.entity.drift.dart';
 import 'package:immich_mobile/infrastructure/entities/remote_asset.entity.dart';
 import 'package:immich_mobile/infrastructure/repositories/db.repository.dart';
+import 'package:immich_mobile/infrastructure/repositories/memory.repository.drift.dart';
 
-class DriftMemoryRepository extends DriftDatabaseRepository {
-  final Drift _db;
-  const DriftMemoryRepository(this._db) : super(_db);
+@DriftAccessor()
+class MemoryRepository extends DatabaseAccessor<Drift> with $MemoryRepositoryMixin {
+  MemoryRepository(super.attachedDatabase);
+
+  Drift get _db => attachedDatabase;
 
   Future<List<DriftMemory>> getAll(String ownerId) async {
     final now = DateTime.now();
@@ -25,8 +28,8 @@ class DriftMemoryRepository extends DriftDatabaseRepository {
           ])
           ..where(_db.memoryEntity.ownerId.equals(ownerId))
           ..where(_db.memoryEntity.deletedAt.isNull())
-          ..where(_db.memoryEntity.showAt.isSmallerOrEqualValue(localUtc))
-          ..where(_db.memoryEntity.hideAt.isBiggerOrEqualValue(localUtc))
+          ..where(_db.memoryEntity.showAt.isNull() | _db.memoryEntity.showAt.isSmallerOrEqualValue(localUtc))
+          ..where(_db.memoryEntity.hideAt.isNull() | _db.memoryEntity.hideAt.isBiggerOrEqualValue(localUtc))
           ..orderBy([OrderingTerm.desc(_db.memoryEntity.memoryAt), OrderingTerm.asc(_db.remoteAssetEntity.createdAt)]);
 
     final rows = await query.get();

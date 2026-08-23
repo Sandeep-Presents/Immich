@@ -8,11 +8,10 @@ import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/infrastructure/repositories/remote_album.repository.dart';
 import 'package:immich_mobile/models/albums/album_search.model.dart';
 import 'package:immich_mobile/providers/album/album_sort_by_options.provider.dart';
-import 'package:immich_mobile/utils/option.dart';
 import 'package:immich_mobile/repositories/drift_album_api_repository.dart';
 import 'package:immich_mobile/services/foreground_upload.service.dart';
-import 'package:openapi/api.dart' show BulkIdErrorReason;
 import 'package:logging/logging.dart';
+import 'package:openapi/api.dart' show BulkIdErrorReason;
 
 /// Categorizes a heterogeneous asset selection into the candidates that can
 /// be added to an album immediately (already on the server) and the local-only
@@ -27,7 +26,7 @@ class AlbumAssetCandidates {
 class RemoteAlbumService {
   static final _logger = Logger('RemoteAlbumService');
 
-  final DriftRemoteAlbumRepository _repository;
+  final RemoteAlbumRepository _repository;
   final DriftAlbumApiRepository _albumApiRepository;
   final ForegroundUploadService _uploadService;
 
@@ -107,10 +106,8 @@ class RemoteAlbumService {
       switch (filterMode) {
         case QuickFilterMode.myAlbums:
           filtered = filtered.where((album) => album.ownerId == userId).toList();
-          break;
         case QuickFilterMode.sharedWithMe:
           filtered = filtered.where((album) => album.ownerId != userId).toList();
-          break;
         case QuickFilterMode.all:
           break;
       }
@@ -139,7 +136,7 @@ class RemoteAlbumService {
   Future<RemoteAlbum> updateAlbum(
     String albumId, {
     String? name,
-    Option<String?> description = const Option.none(),
+    String? description,
     String? thumbnailAssetId,
     bool? isActivityEnabled,
     AlbumAssetOrder? order,
@@ -156,13 +153,13 @@ class RemoteAlbumService {
     );
 
     // Update the local database
-    await _repository.update(updatedAlbum);
+    await _repository.updateAlbum(updatedAlbum);
 
     return updatedAlbum;
   }
 
-  FutureOr<(DateTime, DateTime)> getDateRange(String albumId) {
-    return _repository.getDateRange(albumId);
+  Stream<(DateTime, DateTime)> watchDateRange(String albumId) {
+    return _repository.watchDateRange(albumId);
   }
 
   Future<List<UserDto>> getSharedUsers(String albumId) {
@@ -345,5 +342,11 @@ class RemoteAlbumService {
     }
 
     return sortedAlbums;
+  }
+
+  Future<int> removeAssets({required String albumId, required List<String> assetIds}) async {
+    final result = await _albumApiRepository.removeAssets(albumId, assetIds);
+    await _repository.removeAssets(albumId, result.removed);
+    return result.removed.length;
   }
 }
